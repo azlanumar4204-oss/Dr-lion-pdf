@@ -2,17 +2,18 @@
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>My Study Notes</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Dr Lion Notes</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Study Notes">
+<meta name="apple-mobile-web-app-title" content="Dr Lion Notes">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;overflow-x:hidden}
 body{font-family:system-ui,sans-serif;background:#eef1f8;color:#1c2233}
 button,input,textarea{font:inherit}
 button{border:0;border-radius:12px;cursor:pointer;background:#e4e8f5;color:#1c2233;padding:10px 14px}
@@ -49,11 +50,19 @@ input[type=text]{padding:13px;border:2px solid #c7cbe0;border-radius:12px;width:
 .stk button{font-size:28px;padding:6px}
 #toast{position:fixed;top:64px;left:50%;transform:translateX(-50%);background:#111c;color:#fff;padding:9px 15px;border-radius:20px;font-size:14px;z-index:60;display:none;max-width:90vw;text-align:center}
 [hidden]{display:none!important}
+#nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:#fff;box-shadow:0 -2px 10px #0002;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+#nav button{flex:1;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;padding:6px}
+#nav button span{font-size:22px}
+#nav button.on{color:#fff}
+.dark #nav{background:#1f2230}
+.item{display:flex;align-items:center;gap:10px;text-align:left;width:100%;background:#fff;padding:14px;overflow-wrap:anywhere}
+.dark .item{background:#1f2230}
 header,.primary,.on{background:var(--main,#4f46e5)!important}
 .card.add{color:var(--main,#4f46e5)}
 .set{max-width:520px;margin:auto;display:flex;flex-direction:column;gap:12px}
 .sec{background:#fff;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .sec .row{flex-wrap:wrap}
+.set .set{width:100%}
 select{font:inherit;padding:11px;border-radius:12px;border:2px solid #c7cbe0;background:#fff;color:#1c2233;width:100%}
 .dark{background:#12141c;color:#eef0f8}
 .dark .sec,.dark .box,.dark #bar{background:#1f2230}
@@ -66,10 +75,11 @@ select{font:inherit;padding:11px;border-radius:12px;border:2px solid #c7cbe0;bac
 </style>
 </head>
 <body>
-<header><button id="back">←</button><h1 id="title"></h1><button id="extra"></button><button id="gear">⚙️</button></header>
+<header><button id="back">←</button><h1 id="title"></h1><button id="extra"></button></header>
 <main id="main"></main>
 <button id="fab" class="primary" hidden>＋</button>
 <div id="bar" hidden></div>
+<nav id="nav" hidden></nav>
 <div id="modal" hidden></div>
 <div id="toast"></div>
 <input type="file" id="file" accept="application/pdf,.pdf" hidden>
@@ -89,7 +99,7 @@ const btn=(text,fn,cls)=>{const b=el('button',cls,text);b.onclick=fn;return b};
 const DEFAULTS={lang:'hi',dark:false,main:'#4f46e5',ball:'Dr Lion',paper:'blank',penColor:'#111827',penSize:4,vibrate:true,confirmDelete:true};
 const cfg=()=>S.settings;
 const L=(hi,en)=>S&&S.settings&&S.settings.lang==='en'?en:hi;
-const ready=st=>{st.settings={...DEFAULTS,...st.settings};return st};
+const ready=st=>{st.reads=st.reads||{};st.settings={...DEFAULTS,...st.settings};return st};
 function applySettings(){const c=cfg();document.body.classList.toggle('dark',c.dark);document.documentElement.style.setProperty('--main',c.main);document.documentElement.lang=c.lang;$('#file').lang=c.lang}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -119,7 +129,8 @@ async function driveUpload(name,blob,id){
   await api(r.headers.get('Location'),{method:'PUT',body:blob});
 }
 const driveGet=id=>api('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media');
-const fileIds=()=>[...new Set(S.classes.flatMap(c=>c.subjects.flatMap(s=>s.lessons.flatMap(l=>l.pages.flatMap(p=>[p.file,...p.items.map(i=>i.file)]).filter(Boolean)))))];
+const allPages=()=>S.classes.flatMap(c=>c.subjects.flatMap(s=>s.lessons.flatMap(l=>l.pages))).concat(Object.values(S.reads||{}).flatMap(r=>r.pages));
+const fileIds=()=>[...new Set(allPages().flatMap(p=>[p.file,...p.items.map(i=>i.file)]).filter(f=>f&&!f.startsWith('lib_')))];
 function schedulePush(){if(!token)return;clearTimeout(pushTimer);pushTimer=setTimeout(push,2500)}
 async function push(){
   if(syncing){again=true;return}
@@ -129,7 +140,7 @@ async function push(){
     for(const f of fileIds()){if(!have.has(f)){const b=await dbGet(f);if(b)await driveUpload(f,b)}}
     await driveUpload('data.json',new Blob([JSON.stringify(S)],{type:'application/json'}),have.get('data.json'));
     toast(L('☁️ Google Drive में सेव हो गया','☁️ Saved to Google Drive'));
-  }catch(e){toast(L('Drive सिंक रुका, ☁️ दबाकर दोबारा साइन-इन करें: ','Drive sync stopped, tap ☁️ to sign in again: ')+e.message)}
+  }catch(e){toast(L('Drive सिंक रुका, प्रोफ़ाइल से दोबारा साइन-इन करें: ','Drive sync stopped, sign in again from Profile: ')+e.message)}
   syncing=false;if(again){again=false;schedulePush()}
 }
 function signIn(){
@@ -153,13 +164,14 @@ async function onToken(res){
     let next=[local,remote].filter(Boolean).sort((a,b)=>b.updated-a.updated)[0];
     if(!next){next=guest||freshState();if(!guest)next.settings={...cfg()};if(guest)await dbSet('guestUsed',true)}
     stateKey=key;S=ready(next);await dbSet(key,S);await dbSet('lastKey',key);
-    route=[];render();schedulePush();
+    resetRoute();render();schedulePush();
   }catch(e){token='';toast(L('साइन-इन में दिक्कत: ','Sign-in problem: ')+e.message)}
 }
 async function getFile(id){
   let b=await dbGet(id);
+  if(!b&&id.startsWith('lib_')){const r=S.reads[id.slice(4)];if(r){b=await fetchLib(r.path,id.slice(4));await dbSet(id,b)}}
   if(!b&&token){const f=(await driveList()).find(x=>x.name===id);if(f){b=await(await driveGet(f.id)).blob();await dbSet(id,b)}}
-  if(!b)throw new Error(L('फ़ाइल नहीं मिली, ☁️ से साइन-इन करें','File not found, sign in using ☁️'));
+  if(!b)throw new Error(L('फ़ाइल नहीं मिली, प्रोफ़ाइल से साइन-इन करें','File not found, sign in from Profile'));
   return b;
 }
 
@@ -181,18 +193,24 @@ function longPress(node,tap,hold){
 /* ---------- Screens ---------- */
 let route=[];
 const COLORS=['#4f46e5','#e11d48','#059669','#d97706','#0284c7','#9333ea'];
-function go(id){route.push(id);history.pushState(null,'');render()}
-window.onpopstate=()=>{closeModal();route.pop();render()};
+function go(id){route=[...route,id];history.pushState(route,'');render()}
+function openTab(r){if(r.join()===route.join())return;route=r;history.pushState(r,'');render()}
+function resetRoute(){route=[];history.replaceState(route,'')}
+window.onpopstate=e=>{closeModal();route=Array.isArray(e.state)?e.state:[];render()};
+function drawNav(){const nav=$('#nav'),tab=route[0]==='settings'?'me':route[0]==='pdfs'?'pdf':'notes';nav.hidden=false;
+  nav.replaceChildren(...[['notes','📝',L('नोट्स','Notes'),[]],['pdf','📚',L('PDF','PDFs'),['pdfs']],['me','👤',L('प्रोफ़ाइल','Profile'),['settings']]].map(([id,icon,label,r])=>{const b=btn('',()=>openTab(r),tab===id?'on':'');b.append(el('span','',icon),label);return b}))}
 $('#back').onclick=()=>history.back();
 function current(){const c=S.classes.find(x=>x.id===route[0]),s=c&&c.subjects.find(x=>x.id===route[1]),l=s&&s.lessons.find(x=>x.id===route[2]);return{c,s,l}}
 function render(){
   applySettings();const main=$('#main');cleanupViewer();main.replaceChildren();main.className='';
-  $('#fab').hidden=$('#bar').hidden=true;
-  $('#back').hidden=!route.length;
-  const ex=$('#extra');ex.hidden=false;ex.textContent=token?'☁️ ✓':'☁️';ex.onclick=signIn;
-  $('#gear').hidden=route[route.length-1]==='settings';$('#gear').onclick=()=>go('settings');
-  if(route[route.length-1]==='settings')return settingsScreen(main);
+  $('#fab').hidden=$('#bar').hidden=$('#nav').hidden=true;
+  $('#back').hidden=!route.length||(route.length===1&&(route[0]==='settings'||route[0]==='pdfs'));
+  $('#extra').hidden=true;
   if(!S.name)return nameScreen(main);
+  if(route[0]==='pdfs'&&route[1]){const r=S.reads[route[1]];if(r)return viewer(r)}
+  if(!(current().l))drawNav();
+  if(route[0]==='settings')return settingsScreen(main);
+  if(route[0]==='pdfs')return libraryScreen(main);
   const{c,s,l}=current();
   if(l)return viewer(l);
   if(s)return cards(main,s.name,s.lessons,'Lesson',newLesson);
@@ -200,7 +218,7 @@ function render(){
   cards(main,L('नमस्ते, ','Hello, ')+S.name+' 👋',S.classes,'Class',n=>newClass(n,[]));
 }
 function nameScreen(main){
-  $('#title').textContent='My Study Notes';
+  $('#title').textContent='Dr Lion Notes';
   const w=el('div','center');w.append(langRow());if(installEvent)w.append(btn(L('📲 ऐप इंस्टॉल करें','📲 Install app'),installApp));w.append(el('h2','',L('📚 स्वागत है!','📚 Welcome!')));
   if(!token){w.append(btn(L('Google (Gmail) से साइन-इन करें','Sign in with Google (Gmail)'),signIn,'primary'));if(!CLIENT_ID)w.append(el('p','hint',L('Gmail सिंक अभी बंद है (Client ID नहीं डाली)। नाम लिखकर शुरू करें, डेटा इसी फ़ोन में सेव होगा।','Gmail sync is off (no Client ID). Enter your name to start; data is saved on this device.')))}
   const i=el('input');i.type='text';i.placeholder=L('अपना नाम लिखें','Enter your name');
@@ -216,6 +234,48 @@ function cards(main,title,list,kind,make){
   const add=el('button','card add','＋');add.setAttribute('aria-label','Add '+kind);
   add.onclick=()=>ask(L('नया जोड़ें: ','Add new ')+kind,v=>{list.push(make(v));save();render()});
   g.append(add);main.append(g,el('p','hint',L('डिलीट करने के लिए कार्ड को दबाकर रखें','Long press a card to delete it')));
+}
+
+/* ---------- PDF लाइब्रेरी: मालिक GitHub पर PDF डालता है, सब यूज़र को दिखती है ---------- */
+function repoInfo(){const m=location.hostname.match(/^([^.]+)\.github\.io$/i);if(!m)return null;const repo=location.pathname.split('/').filter(Boolean)[0];const name=repo&&!repo.endsWith('.html')?repo:location.hostname;return{owner:m[1],repo:name}}
+async function fetchLib(path,sha){const r=await fetch(encodeURIComponent(path)+'?v='+sha);if(!r.ok)throw new Error(L('PDF अभी साइट पर तैयार नहीं है, थोड़ी देर बाद कोशिश करें','PDF is not ready on the site yet, try again later'));return r.blob()}
+async function loadList(){
+  const info=repoInfo();if(!info)return[];
+  const r=await fetch('https://api.github.com/repos/'+info.owner+'/'+info.repo+'/contents/',{headers:{Accept:'application/vnd.github+json'},cache:'no-cache'});
+  if(!r.ok)throw new Error('GitHub '+r.status);
+  const list=(await r.json()).filter(f=>f.type==='file'&&/\.pdf$/i.test(f.name)).map(f=>({name:f.name,sha:f.sha}));
+  await dbSet('libList',list);return list;
+}
+let opening=false;
+async function openLib(f){
+  if(opening)return;opening=true;
+  try{
+    if(!window.pdfjsLib)throw new Error(L('इंटरनेट ऑन करके ऐप दोबारा खोलें','Turn on internet and reopen the app'));
+    const old=S.reads[f.sha];
+    if(!old){
+      toast(L('PDF खुल रही है...','Opening PDF...'));
+      const id='lib_'+f.sha,blob=await dbGet(id)||await fetchLib(f.name,f.sha);
+      const doc=await pdfjsLib.getDocument({data:await blob.arrayBuffer(),isEvalSupported:false}).promise,total=doc.numPages;await doc.loadingTask.destroy();
+      await dbSet(id,blob);
+      S.reads[f.sha]={id:f.sha,name:f.name.replace(/\.pdf$/i,''),path:f.name,pages:Array.from({length:total},(_,i)=>({...blank(),file:id,n:i+1}))};save();
+    }
+    if(route.join()==='pdfs')go(f.sha);
+  }catch(e){toast(L('PDF नहीं खुली: ','Could not open PDF: ')+e.message)}
+  finally{opening=false}
+}
+function libraryScreen(main){
+  $('#title').textContent=L('📚 PDF लाइब्रेरी','📚 PDF Library');
+  const w=el('div','set'),box=el('div','set'),info=repoInfo(),status=el('p','hint',L('लोड हो रहा है...','Loading...'));
+  const show=list=>{box.replaceChildren(...list.map(f=>{const b=btn('📄 '+f.name.replace(/\.pdf$/i,''),()=>openLib(f),'item');return b}));status.textContent=list.length?'':L('अभी कोई PDF नहीं है','No PDFs yet')};
+  const refresh=async()=>{status.textContent=L('लोड हो रहा है...','Loading...');
+    try{const list=await loadList();if(box.isConnected)show(list)}
+    catch(e){const list=await dbGet('libList')||[];if(box.isConnected){show(list);status.textContent=L('नई लिस्ट नहीं आई। इंटरनेट देखें या थोड़ी देर बाद कोशिश करें।','Could not refresh. Check internet or try later.')}}};
+  w.append(box,status,btn(L('🔄 रिफ़्रेश','🔄 Refresh'),refresh));
+  if(info){const up=btn(L('➕ PDF अपलोड करें (सिर्फ़ ऐप का मालिक)','➕ Upload PDF (app owner only)'),()=>modal(L('PDF अपलोड','Upload PDF'),m=>{
+      const a=el('a','',L('GitHub अपलोड पेज खोलें →','Open GitHub upload page →'));a.href='https://github.com/'+info.owner+'/'+info.repo+'/upload/main';a.target='_blank';a.rel='noopener';a.className='primary';a.style.cssText='padding:12px;border-radius:12px;color:#fff;text-align:center;text-decoration:none';
+      m.append(el('p','',L('GitHub में लॉगिन करें, PDF चुनें और Commit changes दबाएँ। कुछ मिनट बाद सबको दिखेगी। यह PDF पब्लिक होगी।','Log in to GitHub, choose the PDF and press Commit changes. Everyone sees it after a few minutes. The PDF will be public.')),a)}),'primary');w.append(up)}
+  else w.append(el('p','hint',L('लाइब्रेरी सिर्फ़ GitHub Pages वाले लिंक पर चलती है।','The library works only on the GitHub Pages link.')));
+  main.append(w);show([]);refresh();
 }
 
 /* ---------- PWA install ---------- */
@@ -237,7 +297,7 @@ function setOpt(k,v){cfg()[k]=v;save();render()}
 function choices(list,key){const r=el('div','row');list.forEach(([v,label])=>r.append(btn(label,()=>setOpt(key,v),cfg()[key]===v?'on':'')));return r}
 function langRow(){return choices([['hi','हिंदी'],['en','English']],'lang')}
 function settingsScreen(main){
-  $('#title').textContent=L('सेटिंग्स','Settings');
+  $('#title').textContent=L('मेरी प्रोफ़ाइल','My Profile');
   const w=el('div','set'),sec=(title,...kids)=>{const d=el('section','sec');d.append(el('h3','',title),...kids);w.append(d)};
   const onOff=key=>choices([[true,L('चालू','On')],[false,L('बंद','Off')]],key);
   const textBox=(value,fn)=>{const r=el('div'),i=el('input');i.type='text';i.value=value;i.maxLength=30;r.append(i);return[r,btn(L('सेव करें','Save'),()=>{const v=i.value.trim();if(!v)return toast(L('कुछ लिखें','Type something'));fn(v);save();render();toast(L('सेव हो गया ✅','Saved ✅'))},'primary')]};
@@ -255,7 +315,7 @@ function settingsScreen(main){
   sec(L('🛡️ डिलीट से पहले पूछें','🛡️ Ask before delete'),onOff('confirmDelete'));
   sec(L('💾 बैकअप','💾 Backup'),btn(L('⬇️ बैकअप डाउनलोड करें','⬇️ Download backup'),exportBackup),btn(L('⬆️ बैकअप वापस लाएँ','⬆️ Restore backup'),()=>$('#restore').click()));
   sec('☁️ Google',el('p','',token?L('साइन-इन है ✅','Signed in ✅'):L('साइन-इन नहीं है। डेटा इसी डिवाइस में है।','Not signed in. Data is on this device.')),btn(L('साइन-इन / सिंक करें','Sign in / Sync'),signIn));
-  sec(L('⚠️ सब कुछ मिटाएँ','⚠️ Erase everything'),btn(L('ऐप रीसेट करें','Reset app'),()=>modal(L('पक्का रीसेट करें?','Really reset?'),box=>box.append(el('p','',L('सारी क्लास, नोट्स और PDF हट जाएँगे। साइन-इन होने पर Drive का डेटा भी बदलेगा।','All classes, notes and PDFs will be removed. If signed in, Drive data changes too.')),btn(L('हाँ, रीसेट करें','Yes, reset'),()=>{const keep=cfg();S=freshState();S.settings=keep;save();closeModal();history.go(-route.length);route=[];render()},'primary')))));
+  sec(L('⚠️ सब कुछ मिटाएँ','⚠️ Erase everything'),btn(L('ऐप रीसेट करें','Reset app'),()=>modal(L('पक्का रीसेट करें?','Really reset?'),box=>box.append(el('p','',L('सारी क्लास, नोट्स और PDF हट जाएँगे। साइन-इन होने पर Drive का डेटा भी बदलेगा।','All classes, notes and PDFs will be removed. If signed in, Drive data changes too.')),btn(L('हाँ, रीसेट करें','Yes, reset'),()=>{const keep=cfg();S=freshState();S.settings=keep;save();closeModal();resetRoute();render()},'primary')))));
   main.append(w);
 }
 const toDataURL=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(b)});
@@ -286,7 +346,7 @@ function cleanupViewer(){if(observer)observer.disconnect();visible.clear();pdfCa
 function viewer(l){
   sel=null;pinch=null;pinching=false;lesson=l;color=cfg().penColor;size=cfg().penSize;tool='hand';zoom=1;undoStack=[];redoStack=[];
   $('#title').textContent=l.name;$('#main').className='viewer';
-  $('#extra').textContent='⬇️ PDF';$('#extra').onclick=printPDF;
+  $('#extra').hidden=false;$('#extra').textContent='⬇️ PDF';$('#extra').onclick=printPDF;
   $('#fab').hidden=false;$('#fab').onclick=plusMenu;
   drawPages();
 }
@@ -430,6 +490,11 @@ mainEl.addEventListener('touchmove',e=>{
 const endPinch=e=>{if(pinch&&e.touches.length<2){pinch=null;repaintSoon()}if(!e.touches.length)pinching=false};
 mainEl.addEventListener('touchend',endPinch);mainEl.addEventListener('touchcancel',endPinch);
 mainEl.addEventListener('wheel',e=>{if(!lesson||!e.ctrlKey)return;e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY/200),anchorAt(e.clientX,e.clientY),e.clientX,e.clientY);repaintSoon()},{passive:false});
+
+/* पूरी ऐप कभी ज़ूम नहीं होगी, सिर्फ़ PDF के पेज (ऊपर वाला कोड) */
+['touchstart','touchmove'].forEach(t=>document.addEventListener(t,e=>{if(e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false}));
+['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault()));
+document.addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
 
 /* ---------- गैलरी से स्टिकर ---------- */
 $('#stickerFile').onchange=async e=>{
