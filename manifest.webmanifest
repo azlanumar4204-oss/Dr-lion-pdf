@@ -1,29 +1,32 @@
 {
- "id": "./",
+ "id": "dr-lion-notes",
  "name": "Dr Lion Notes",
  "short_name": "Dr Lion Notes",
  "description": "Class 8-12 study notes",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
+ "categories": [
+  "education"
+ ],
  "background_color": "#000000",
  "theme_color": "#000000",
  "lang": "hi",
  "icons": [
   {
-   "src": "icon-192.png",
+   "src": "lion-192.png",
    "sizes": "192x192",
    "type": "image/png",
    "purpose": "any"
   },
   {
-   "src": "icon-512.png",
+   "src": "lion-512.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "any"
   },
   {
-   "src": "maskable-512.png",
+   "src": "lion-maskable-512.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "maskable"

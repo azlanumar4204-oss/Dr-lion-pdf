@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Dr Lion Notes</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="lion-192.png">
+<link rel="apple-touch-icon" href="lion-touch-180.png">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -37,7 +37,7 @@ input[type=text]{padding:13px;border:2px solid #c7cbe0;border-radius:12px;width:
 .gap{height:52px;display:flex;align-items:center;justify-content:center;position:relative}
 .ball{position:sticky;left:calc(50vw - 24px);width:48px;height:48px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#a5b4fc,#4338ca);color:#fff;font-size:10px;font-weight:700;text-align:center;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;z-index:3;user-select:none;-webkit-user-select:none;box-shadow:0 3px 8px #0006}
 .ball.ready{background:#16a34a}
-#fab{position:fixed;right:16px;bottom:112px;width:58px;height:58px;border-radius:50%;font-size:30px;z-index:12;box-shadow:0 4px 12px #0005}
+#fab{position:fixed;right:16px;bottom:var(--fab-b);width:58px;height:58px;border-radius:50%;font-size:30px;z-index:12;box-shadow:0 4px 12px #0005}
 #bar{position:fixed;left:0;right:0;bottom:0;background:#fff;z-index:11;padding:7px;box-shadow:0 -2px 10px #0003}
 .row{display:flex;gap:7px;overflow-x:auto;padding:3px;align-items:center}
 .row>*{flex:none}
@@ -50,6 +50,26 @@ input[type=text]{padding:13px;border:2px solid #c7cbe0;border-radius:12px;width:
 .stk button{font-size:28px;padding:6px}
 #toast{position:fixed;top:64px;left:50%;transform:translateX(-50%);background:#111c;color:#fff;padding:9px 15px;border-radius:20px;font-size:14px;z-index:60;display:none;max-width:90vw;text-align:center}
 [hidden]{display:none!important}
+:root{--fab-b:112px}
+#popback{position:fixed;inset:0;z-index:40;background:transparent}
+#pop{position:fixed;right:84px;bottom:var(--fab-b);z-index:41;width:min(230px,calc(100vw - 110px));display:flex;flex-direction:column;gap:8px;background:#fff;padding:10px;border-radius:16px;box-shadow:0 4px 18px #0006;max-height:calc(100vh - 70px);overflow:auto}
+.dark #pop{background:#1f2230}
+@media (orientation:landscape) and (max-height:520px){
+  :root{--fab-b:84px}
+  header{height:44px}
+  main{padding:54px 14px 70px}
+  .viewer{padding:50px 10px 130px!important}
+  #bar{padding:3px}
+  #bar button{padding:6px 10px}
+  #fab{width:48px;height:48px;font-size:26px}
+  #pop{right:70px}
+  #nav{padding:2px 6px}
+  #nav button{flex-direction:row;justify-content:center;gap:8px;padding:6px}
+  #nav button span{font-size:18px}
+  .center{margin:3vh auto}
+  .card{height:90px}
+}
+.page{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:#fff;box-shadow:0 -2px 10px #0002;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
 #nav button{flex:1;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;padding:6px}
 #nav button span{font-size:22px}
@@ -91,6 +111,7 @@ select{font:inherit;padding:11px;border-radius:12px;border:2px solid #c7cbe0;bac
 <script>
 /* ===== यहाँ अपनी Google OAuth Client ID डालें ===== */
 const CLIENT_ID = "";
+let savedClient="";const clientId=()=>CLIENT_ID||savedClient;
 /* ================================================= */
 
 const $=s=>document.querySelector(s);
@@ -99,7 +120,7 @@ const btn=(text,fn,cls)=>{const b=el('button',cls,text);b.onclick=fn;return b};
 const DEFAULTS={lang:'hi',dark:false,main:'#4f46e5',ball:'Dr Lion',paper:'blank',penColor:'#111827',penSize:4,vibrate:true,confirmDelete:true};
 const cfg=()=>S.settings;
 const L=(hi,en)=>S&&S.settings&&S.settings.lang==='en'?en:hi;
-const ready=st=>{st.reads=st.reads||{};st.settings={...DEFAULTS,...st.settings};return st};
+const ready=st=>{st.reads=st.reads||{};if(st.picked===undefined)st.picked=true;st.settings={...DEFAULTS,...st.settings};return st};
 function applySettings(){const c=cfg();document.body.classList.toggle('dark',c.dark);document.documentElement.style.setProperty('--main',c.main);document.documentElement.lang=c.lang;$('#file').lang=c.lang}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -114,11 +135,14 @@ const newClass=(name,subs)=>({id:uid(),name,subjects:subs.map(newSubject)});
 function newSubject(name){return{id:uid(),name,lessons:[newLesson('Lesson 1')]}}
 function newLesson(name){return{id:uid(),name,pages:[blank(),blank()]}}
 function blank(){return{id:uid(),items:[]}}
-function freshState(){return{name:'',updated:0,classes:['8th','9th','10th','11th','12th'].map((c,i)=>newClass('Class '+c,i<3?['Hindi','English','Maths','Science','Social Science','Sanskrit']:['Hindi','English','Maths','Physics','Chemistry','Biology']))}}
+const STD_CLASSES=['8th','9th','10th','11th','12th'];
+const stdSubjects=c=>['8th','9th','10th'].includes(c)?['Hindi','English','Maths','Science','Social Science','Sanskrit']:['Hindi','English','Maths','Physics','Chemistry','Biology'];
+function freshState(){return{name:'',updated:0,picked:false,classes:[]}}
 let saveTimer;
-function save(){S.updated=Date.now();clearTimeout(saveTimer);saveTimer=setTimeout(flush,400)}
+function save(){S.updated=Date.now();clearTimeout(saveTimer);saveTimer=setTimeout(flush,150)}
 async function flush(){clearTimeout(saveTimer);try{await dbSet(stateKey,S);schedulePush()}catch(e){toast(L('सेव नहीं हुआ! फ़ोन की स्टोरेज चेक करें','Not saved! Check your phone storage'))}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&S)flush()});
+addEventListener('pagehide',()=>{if(S)flush()});
 
 /* ---------- Google sign-in + Drive sync ---------- */
 let token='', tokenClient, pushTimer, syncing=false, again=false;
@@ -143,10 +167,13 @@ async function push(){
   }catch(e){toast(L('Drive सिंक रुका, प्रोफ़ाइल से दोबारा साइन-इन करें: ','Drive sync stopped, sign in again from Profile: ')+e.message)}
   syncing=false;if(again){again=false;schedulePush()}
 }
+function signInHelp(){modal(L('Google साइन-इन अभी चालू नहीं है','Google sign-in is not set up yet'),box=>box.append(
+  el('p','',L('इसके लिए Google की एक Client ID चाहिए, जो ऐप का मालिक बनाता है। तब तक ऐप बिना साइन-इन के चलती है और डेटा इसी फ़ोन में सेव रहता है।','Sign-in needs a Google Client ID made by the app owner. Until then the app works without sign-in and data stays on this device.')),
+  el('p','hint',L('मालिक: Client ID बनाकर प्रोफ़ाइल → Google Client ID में पेस्ट करें।','Owner: create the Client ID and paste it in Profile → Google Client ID.'))))}
 function signIn(){
-  if(!CLIENT_ID)return toast(L('पहले फ़ाइल में CLIENT_ID डालें','First add CLIENT_ID in the file'));
+  if(!clientId())return signInHelp();
   if(!window.google)return toast(L('इंटरनेट चेक करें, Google लोड नहीं हुआ','Check internet, Google did not load'));
-  tokenClient=tokenClient||google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:'openid email https://www.googleapis.com/auth/drive.appdata',callback:onToken});
+  tokenClient=tokenClient||google.accounts.oauth2.initTokenClient({client_id:clientId(),scope:'openid email https://www.googleapis.com/auth/drive.appdata',callback:onToken});
   tokenClient.requestAccessToken();
 }
 async function onToken(res){
@@ -202,11 +229,12 @@ function drawNav(){const nav=$('#nav'),tab=route[0]==='settings'?'me':route[0]==
 $('#back').onclick=()=>history.back();
 function current(){const c=S.classes.find(x=>x.id===route[0]),s=c&&c.subjects.find(x=>x.id===route[1]),l=s&&s.lessons.find(x=>x.id===route[2]);return{c,s,l}}
 function render(){
-  applySettings();const main=$('#main');cleanupViewer();main.replaceChildren();main.className='';
+  closePop();applySettings();const main=$('#main');cleanupViewer();main.replaceChildren();main.className='';
   $('#fab').hidden=$('#bar').hidden=$('#nav').hidden=true;
   $('#back').hidden=!route.length||(route.length===1&&(route[0]==='settings'||route[0]==='pdfs'));
   $('#extra').hidden=true;
   if(!S.name)return nameScreen(main);
+  if(!S.picked)return pickClassScreen(main);
   if(route[0]==='pdfs'&&route[1]){const r=S.reads[route[1]];if(r)return viewer(r)}
   if(!(current().l))drawNav();
   if(route[0]==='settings')return settingsScreen(main);
@@ -215,24 +243,39 @@ function render(){
   if(l)return viewer(l);
   if(s)return cards(main,s.name,s.lessons,'Lesson',newLesson);
   if(c)return cards(main,c.name,c.subjects,'Subject',newSubject);
-  cards(main,L('नमस्ते, ','Hello, ')+S.name+' 👋',S.classes,'Class',n=>newClass(n,[]));
+  cards(main,L('नमस्ते, ','Hello, ')+S.name+' 👋',S.classes,'Class',n=>newClass(n,[]),addClassDialog);
 }
 function nameScreen(main){
   $('#title').textContent='Dr Lion Notes';
   const w=el('div','center');w.append(langRow());if(installEvent)w.append(btn(L('📲 ऐप इंस्टॉल करें','📲 Install app'),installApp));w.append(el('h2','',L('📚 स्वागत है!','📚 Welcome!')));
-  if(!token){w.append(btn(L('Google (Gmail) से साइन-इन करें','Sign in with Google (Gmail)'),signIn,'primary'));if(!CLIENT_ID)w.append(el('p','hint',L('Gmail सिंक अभी बंद है (Client ID नहीं डाली)। नाम लिखकर शुरू करें, डेटा इसी फ़ोन में सेव होगा।','Gmail sync is off (no Client ID). Enter your name to start; data is saved on this device.')))}
+  if(!token){w.append(btn(L('Google (Gmail) से साइन-इन करें','Sign in with Google (Gmail)'),signIn,'primary'));if(!clientId())w.append(el('p','hint',L('Gmail सिंक अभी बंद है (Client ID नहीं डाली)। नाम लिखकर शुरू करें, डेटा इसी फ़ोन में सेव होगा।','Gmail sync is off (no Client ID). Enter your name to start; data is saved on this device.')))}
   const i=el('input');i.type='text';i.placeholder=L('अपना नाम लिखें','Enter your name');
   w.append(i,btn(L('आगे बढ़ें →','Continue →'),()=>{const v=i.value.trim();if(!v)return toast(L('नाम लिखें','Enter a name'));S.name=v;save();render()},'primary'));
   main.append(w);
 }
-function cards(main,title,list,kind,make){
+function pickClassScreen(main){
+  $('#title').textContent=L('अपनी क्लास चुनें','Choose your class');
+  const chosen=new Set(),w=el('div','center');
+  w.append(el('h2','',L('आप किस क्लास में हैं?','Which class are you in?')),el('p','hint',L('एक या ज़्यादा चुन सकते हैं। यह सिर्फ़ शुरू में पूछा जाता है, बाद में ➕ से और क्लास जोड़ सकते हैं।','Choose one or more. This is asked only once; later you can add classes with ➕.')));
+  STD_CLASSES.forEach(c=>{const b=btn('Class '+c,()=>{chosen.has(c)?chosen.delete(c):chosen.add(c);b.classList.toggle('on',chosen.has(c))});w.append(b)});
+  w.append(btn(L('आगे बढ़ें →','Continue →'),()=>{if(!chosen.size)return toast(L('कम से कम एक क्लास चुनें','Choose at least one class'));S.classes=STD_CLASSES.filter(c=>chosen.has(c)).map(c=>newClass('Class '+c,stdSubjects(c)));S.picked=true;save();resetRoute();render()},'primary'));
+  main.append(w);
+}
+function addClassDialog(){
+  const left=STD_CLASSES.filter(c=>!S.classes.some(x=>x.name==='Class '+c));
+  modal(L('क्लास जोड़ें','Add a class'),box=>{
+    left.forEach(c=>box.append(btn('Class '+c,()=>{S.classes.push(newClass('Class '+c,stdSubjects(c)));save();closeModal();render()})));
+    box.append(btn(L('✏️ दूसरी क्लास (नाम लिखें)','✏️ Other class (type name)'),()=>{closeModal();ask(L('क्लास का नाम','Class name'),v=>{S.classes.push(newClass(v,[]));save();render()})}));
+  });
+}
+function cards(main,title,list,kind,make,onAdd){
   $('#title').textContent=title;
   const g=el('div','grid');
   list.forEach((item,i)=>{const d=el('button','card',item.name);d.style.background=COLORS[i%COLORS.length];
     longPress(d,()=>go(item.id),()=>{const del=()=>{list.splice(list.indexOf(item),1);save();closeModal();render()};if(!cfg().confirmDelete)return del();modal(L('डिलीट करें: ','Delete: ')+item.name+'?',box=>{box.append(el('p','',L('इसके अंदर का सारा डेटा हट जाएगा।','All data inside it will be removed.')),btn(L('🗑️ हाँ, डिलीट करें','🗑️ Yes, delete'),del,'primary'))})});
     g.append(d)});
   const add=el('button','card add','＋');add.setAttribute('aria-label','Add '+kind);
-  add.onclick=()=>ask(L('नया जोड़ें: ','Add new ')+kind,v=>{list.push(make(v));save();render()});
+  add.onclick=onAdd||(()=>ask(L('नया जोड़ें: ','Add new ')+kind,v=>{list.push(make(v));save();render()}));
   g.append(add);main.append(g,el('p','hint',L('डिलीट करने के लिए कार्ड को दबाकर रखें','Long press a card to delete it')));
 }
 
@@ -290,7 +333,7 @@ async function installApp(){
     el('p','',L('iPhone: Safari का Share बटन → "Add to Home Screen"।','iPhone: Safari Share button → "Add to Home Screen".')),
     el('p','hint',L('ऐप का https लिंक खुला होना ज़रूरी है। सीधे फ़ाइल खोलने पर इंस्टॉल नहीं होगी।','The app must be opened from an https link, not as a file.'))));
 }
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
 
 /* ---------- Settings ---------- */
 function setOpt(k,v){cfg()[k]=v;save();render()}
@@ -300,7 +343,7 @@ function settingsScreen(main){
   $('#title').textContent=L('मेरी प्रोफ़ाइल','My Profile');
   const w=el('div','set'),sec=(title,...kids)=>{const d=el('section','sec');d.append(el('h3','',title),...kids);w.append(d)};
   const onOff=key=>choices([[true,L('चालू','On')],[false,L('बंद','Off')]],key);
-  const textBox=(value,fn)=>{const r=el('div'),i=el('input');i.type='text';i.value=value;i.maxLength=30;r.append(i);return[r,btn(L('सेव करें','Save'),()=>{const v=i.value.trim();if(!v)return toast(L('कुछ लिखें','Type something'));fn(v);save();render();toast(L('सेव हो गया ✅','Saved ✅'))},'primary')]};
+  const textBox=(value,fn,max=30)=>{const r=el('div'),i=el('input');i.type='text';i.value=value;i.maxLength=max;r.append(i);return[r,btn(L('सेव करें','Save'),()=>{const v=i.value.trim();if(!v)return toast(L('कुछ लिखें','Type something'));fn(v);save();render();toast(L('सेव हो गया ✅','Saved ✅'))},'primary')]};
   sec(L('🌐 भाषा','🌐 Language'),langRow());
   if(!installed())sec(L('📲 इंस्टॉल','📲 Install'),btn(L('ऐप इंस्टॉल करें','Install app'),installApp,'primary'));
   if(S.name)sec(L('👤 आपका नाम','👤 Your name'),...textBox(S.name,v=>S.name=v));
@@ -313,10 +356,22 @@ function settingsScreen(main){
   sec(L('✏️ पेन की मोटाई','✏️ Pen thickness'),choices([[2,L('पतला','Thin')],[4,L('मध्यम','Medium')],[8,L('मोटा','Thick')]],'penSize'));
   sec(L('📳 लंबा दबाने पर वाइब्रेशन','📳 Vibrate on long press'),onOff('vibrate'));
   sec(L('🛡️ डिलीट से पहले पूछें','🛡️ Ask before delete'),onOff('confirmDelete'));
+  const stInfo=el('p','',L('जाँच हो रही है...','Checking...')),stBtn=btn(L('🔒 स्टोरेज सुरक्षित करें','🔒 Protect storage'),async()=>{const ok=navigator.storage&&navigator.storage.persist?await navigator.storage.persist():false;toast(ok?L('स्टोरेज सुरक्षित हो गया ✅','Storage protected ✅'):L('फ़ोन ने अभी मंज़ूरी नहीं दी। ऐप इंस्टॉल करके इस्तेमाल करने पर मिल जाती है।','The phone did not allow it yet. It is usually allowed once the app is installed.'));storageText(stInfo)});
+  storageText(stInfo);
+  sec(L('🗄️ ऐप का स्टोरेज','🗄️ App storage'),stInfo,stBtn,el('p','hint',L('नोट्स और PDF इस ऐप के अपने स्टोरेज में फ़ोन पर रहते हैं। ब्राउज़र का डेटा साफ़ करने या ऐप हटाने पर ये मिट सकते हैं, इसलिए बैकअप लेते रहें।','Notes and PDFs live in this app\'s own storage on the phone. Clearing browser data or removing the app can erase them, so keep backups.')));
   sec(L('💾 बैकअप','💾 Backup'),btn(L('⬇️ बैकअप डाउनलोड करें','⬇️ Download backup'),exportBackup),btn(L('⬆️ बैकअप वापस लाएँ','⬆️ Restore backup'),()=>$('#restore').click()));
+  sec(L('🔑 Google Client ID (सिर्फ़ मालिक के लिए)','🔑 Google Client ID (owner only)'),...textBox(clientId(),v=>{savedClient=v.trim();tokenClient=null;dbSet('clientId',savedClient)},120));
   sec('☁️ Google',el('p','',token?L('साइन-इन है ✅','Signed in ✅'):L('साइन-इन नहीं है। डेटा इसी डिवाइस में है।','Not signed in. Data is on this device.')),btn(L('साइन-इन / सिंक करें','Sign in / Sync'),signIn));
   sec(L('⚠️ सब कुछ मिटाएँ','⚠️ Erase everything'),btn(L('ऐप रीसेट करें','Reset app'),()=>modal(L('पक्का रीसेट करें?','Really reset?'),box=>box.append(el('p','',L('सारी क्लास, नोट्स और PDF हट जाएँगे। साइन-इन होने पर Drive का डेटा भी बदलेगा।','All classes, notes and PDFs will be removed. If signed in, Drive data changes too.')),btn(L('हाँ, रीसेट करें','Yes, reset'),()=>{const keep=cfg();S=freshState();S.settings=keep;save();closeModal();resetRoute();render()},'primary')))));
   main.append(w);
+}
+async function storageText(p){
+  try{
+    const e=navigator.storage&&navigator.storage.estimate?await navigator.storage.estimate():null,pr=navigator.storage&&navigator.storage.persisted?await navigator.storage.persisted():false;
+    const mb=n=>(n/1048576).toFixed(n>1e8?0:1)+' MB';
+    p.textContent=(e?L('इस्तेमाल: ','Used: ')+mb(e.usage||0)+(e.quota?L(' (कुल जगह लगभग ',' (of about ')+mb(e.quota)+')':'')+'\n':'')+(pr?L('🔒 सुरक्षित: हाँ','🔒 Protected: yes'):L('🔓 सुरक्षित: अभी नहीं','🔓 Protected: not yet'));
+    p.style.whiteSpace='pre-line';
+  }catch(x){p.textContent=L('जानकारी नहीं मिली','Info not available')}
 }
 const toDataURL=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(b)});
 async function exportBackup(){
@@ -340,7 +395,7 @@ $('#restore').onchange=async e=>{
 function paperLines(x,W,H){const t=cfg().paper;if(t==='blank')return;x.save();x.strokeStyle=t==='lined'?'#c9d6f2':'#dbe2f0';x.lineWidth=W/850;x.beginPath();const step=t==='lined'?H/30:W/20;for(let y=step;y<H;y+=step){x.moveTo(0,y);x.lineTo(W,y)}if(t==='grid')for(let a=step;a<W;a+=step){x.moveTo(a,0);x.lineTo(a,H)}x.stroke();x.restore()}
 
 /* ---------- PDF viewer ---------- */
-let sel=null, lesson, tool='hand', color='#111827', size=4, sticker='⭐', zoom=1, observer, visible=new Set(), undoStack=[], redoStack=[], penSeen=false;
+let crop=false, sel=null, lesson, tool='hand', color='#111827', size=4, sticker='⭐', zoom=1, observer, visible=new Set(), undoStack=[], redoStack=[], penSeen=false;
 const pdfCache=new Map();
 function cleanupViewer(){if(observer)observer.disconnect();visible.clear();pdfCache.forEach(p=>p.then(d=>d.loadingTask.destroy()).catch(()=>{}));pdfCache.clear();lesson=null}
 function viewer(l){
@@ -355,9 +410,25 @@ function drawPages(){
   if(observer)observer.disconnect();visible.clear();
   observer=new IntersectionObserver(es=>es.forEach(e=>{const n=e.target;if(e.isIntersecting){visible.add(n);paint(n)}else{visible.delete(n);n.token=null;n.querySelectorAll('canvas').forEach(c=>c.width=c.height=0)}}),{root:main,rootMargin:'300px'});
   lesson.pages.forEach((p,i)=>{
-    const d=el('div','page'+(p.file?'':cfg().paper==='lined'?' lined':cfg().paper==='grid'?' grid-paper':''));d.data=p;d.append(el('canvas','bg'),el('canvas','ink'));bindInk(d);box.append(d,gap(i+1));observer.observe(d);
+    const d=el('div','page'+(p.file?'':cfg().paper==='lined'?' lined':cfg().paper==='grid'?' grid-paper':''));d.data=p;d.append(el('canvas','bg'),el('canvas','ink'));bindInk(d);pageLongPress(d);box.append(d,gap(i+1));observer.observe(d);
   });
   main.replaceChildren(box);main.scrollTop=top;main.classList.toggle('drawing',tool!=='hand');
+}
+function pageLongPress(d){
+  let t=null,x=0,y=0;const stop=()=>{clearTimeout(t);t=null};
+  d.addEventListener('pointerdown',e=>{
+    stop();if(tool!=='hand'||pinching||e.pointerType==='pen'||!e.isPrimary)return;
+    x=e.clientX;y=e.clientY;
+    t=setTimeout(()=>{t=null;if(pinching)return;cfg().vibrate&&navigator.vibrate&&navigator.vibrate(40);deletePageDialog(d.data)},700)});
+  d.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-x,e.clientY-y)>10)stop()});
+  ['pointerup','pointercancel','pointerleave'].forEach(ev=>d.addEventListener(ev,stop));
+  d.addEventListener('contextmenu',e=>e.preventDefault());
+}
+function deletePageDialog(p){
+  const target=lesson;if(!target)return;
+  const del=()=>{const i=target.pages.indexOf(p);if(i<0)return closeModal();if(target.pages.length===1)target.pages[0]=blank();else target.pages.splice(i,1);undoStack=[];redoStack=[];sel=null;save();closeModal();drawPages();toast(L('पेज डिलीट हो गया','Page deleted'))};
+  if(!cfg().confirmDelete)return del();
+  modal(L('इस पेज को डिलीट करें?','Delete this page?'),box=>box.append(el('p','',L('इस पेज के निशान, टेक्स्ट और स्टिकर हट जाएँगे।','Drawings, text and stickers on this page will be removed.')),btn(L('🗑️ हाँ, पेज डिलीट करें','🗑️ Yes, delete page'),del,'primary')));
 }
 function gap(index){
   const g=el('div','gap'),b=el('div','ball',cfg().ball);let y=null,dy=0;
@@ -416,12 +487,36 @@ function drawItems(ctx,items,W){
       else if(pts.length===1){lc.beginPath();lc.arc(pts[0][0],pts[0][1],it.s/2,0,7);lc.fill()}
       else for(let i=1;i<pts.length;i++){lc.lineWidth=it.s*(.4+1.2*pts[i][2]);lc.beginPath();lc.moveTo(pts[i-1][0],pts[i-1][1]);lc.lineTo(pts[i][0],pts[i][1]);lc.stroke()}
       lc.restore()}
-    else if(it.t==='image'){const c=loadImg(it.file);if(c.img){lc.imageSmoothingQuality='high';lc.drawImage(c.img,it.x,it.y,it.w,it.h)}}
+    else if(it.t==='image'){const c=loadImg(it.file);if(c.img){lc.imageSmoothingQuality='high';const m=c.img,cr=it.cr||{l:0,t:0,r:0,b:0};lc.drawImage(m,m.naturalWidth*cr.l,m.naturalHeight*cr.t,m.naturalWidth*(1-cr.l-cr.r),m.naturalHeight*(1-cr.t-cr.b),it.x,it.y,it.w,it.h)}}
     else{lc.fillStyle=it.c||'#000';lc.font=it.s+'px system-ui,sans-serif';lc.textBaseline='top';textLines(it).forEach((line,i)=>lc.fillText(line,it.x,it.y+i*it.s*1.3))}
   }
   ctx.restore();ctx.drawImage(layer,0,0);layer.width=layer.height=0;
 }
-function drawInk(n){const c=n.querySelector('.ink');if(!c.width)return;const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);drawItems(x,n.data.items,c.width);if(sel&&tool==='move'&&n.data.items.includes(sel.it)){const[a,b,w,h]=itemBox(sel.it),k=c.width/1000;x.save();x.strokeStyle='#4f46e5';x.lineWidth=3*k;x.setLineDash([10*k,7*k]);x.strokeRect(a*k,b*k,w*k,h*k);x.restore()}}
+function handlesFor(it){
+  const[a,b,w,h]=itemBox(it),out=[{n:'br',x:a+w,y:b+h}];
+  if(crop&&it.t==='image')out.push({n:'cl',x:a,y:b+h/2},{n:'cr',x:a+w,y:b+h/2},{n:'ct',x:a+w/2,y:b},{n:'cb',x:a+w/2,y:b+h});
+  return out;
+}
+function clearCrop(){if(crop){crop=false;toolbar()}}
+function drawInk(n){const c=n.querySelector('.ink');if(!c.width)return;const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);drawItems(x,n.data.items,c.width);
+  if(sel&&['move','text','sticker'].includes(tool)&&n.data.items.includes(sel.it)){
+    const[a,b,w,h]=itemBox(sel.it),k=c.width/1000,sc=c.width/(c.clientWidth||c.width);
+    x.save();x.strokeStyle='#4f46e5';x.lineWidth=2*sc;x.setLineDash([8*sc,6*sc]);x.strokeRect(a*k,b*k,w*k,h*k);x.setLineDash([]);
+    if(tool==='move')for(const hd of handlesFor(sel.it)){x.beginPath();x.arc(hd.x*k,hd.y*k,11*sc,0,7);x.fillStyle=hd.n==='br'?'#4f46e5':'#f59e0b';x.fill();x.lineWidth=2*sc;x.strokeStyle='#fff';x.stroke()}
+    x.restore()}}
+/* कोने/किनारे के गोले खींचने पर: साइज़ बदलना और फ़ोटो क्रॉप करना */
+function applyHandle(a,q){
+  const it=a.it,s=a.st,dx=q[0]-a.q0[0],dy=q[1]-a.q0[1];
+  if(a.handle==='br'){
+    if(it.t==='image'){const w=Math.max(40,Math.min(1200,s.w+dx));it.w=w;it.h=s.h*w/s.w}
+    else{const f=Math.max(.2,(s.bw+dx)/s.bw);it.s=Math.max(12,Math.min(300,s.s*f))}
+    return}
+  const cr=it.cr=it.cr||{l:0,t:0,r:0,b:0},kx=s.w/(1-s.cr.l-s.cr.r),ky=s.h/(1-s.cr.t-s.cr.b),MIN=.08;
+  if(a.handle==='cl'){const v=Math.max(0,Math.min(1-s.cr.r-MIN,s.cr.l+dx/kx));cr.l=v;const d=(v-s.cr.l)*kx;it.x=s.x+d;it.w=s.w-d}
+  else if(a.handle==='cr'){const v=Math.max(0,Math.min(1-s.cr.l-MIN,s.cr.r-dx/kx));cr.r=v;it.w=s.w+(s.cr.r-v)*kx}
+  else if(a.handle==='ct'){const v=Math.max(0,Math.min(1-s.cr.b-MIN,s.cr.t+dy/ky));cr.t=v;const d=(v-s.cr.t)*ky;it.y=s.y+d;it.h=s.h-d}
+  else if(a.handle==='cb'){const v=Math.max(0,Math.min(1-s.cr.t-MIN,s.cr.b-dy/ky));cr.b=v;it.h=s.h+(s.cr.b-v)*ky}
+}
 function snapshot(p){undoStack.push({p,items:JSON.stringify(p.items)});if(undoStack.length>50)undoStack.shift();redoStack=[]}
 function swap(from,to){const a=from.pop();if(!a)return;to.push({p:a.p,items:JSON.stringify(a.p.items)});a.p.items=JSON.parse(a.items);sel=null;save();visible.forEach(drawInk)}
 function itemBox(it){if(it.t==='image')return[it.x,it.y,it.w,it.h];const lines=textLines(it);return[it.x,it.y,Math.max(...lines.map(t=>measure.measureText(t).width)),lines.length*it.s*1.3]}
@@ -432,23 +527,38 @@ function bindInk(n){
   const pos=e=>{const r=c.getBoundingClientRect(),k=1000/r.width;return[+((e.clientX-r.left)*k).toFixed(1),+((e.clientY-r.top)*k).toFixed(1),e.pointerType==='pen'?+(e.pressure||.5).toFixed(2):.5]};
   const redraw=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;drawInk(n)})};
   function erase(x,y){const keep=p.items.filter(it=>it.t==='path'?!it.pts.some((q,i)=>segDist(x,y,it.pts[Math.max(0,i-1)],q)<12+it.s*(it.hi?2.5:.5)):!inside(it,x,y));if(keep.length!==p.items.length){if(!act.saved){snapshot(p);act.saved=true}p.items=keep;redraw()}}
+  const handleAt=(x,y)=>{
+    if(tool!=='move'||!sel||sel.p!==p||!p.items.includes(sel.it))return null;
+    const tol=26*1000/c.getBoundingClientRect().width;let best=null,bd=tol;
+    for(const h of handlesFor(sel.it)){const d=Math.hypot(h.x-x,h.y-y);if(d<bd){bd=d;best=h.n}}
+    return best;
+  };
   c.onpointerdown=e=>{
     if(e.pointerType==='pen')penSeen=true;
     if(tool==='hand'||act||pinching||!e.isPrimary||(penSeen&&e.pointerType==='touch'))return;
     const q=pos(e),[x,y]=q;
     act={id:e.pointerId,tool,q,cx:e.clientX,cy:e.clientY};
+    const hn=handleAt(x,y);
+    if(hn){const it=sel.it,bx=itemBox(it);c.setPointerCapture(e.pointerId);act.it=it;act.handle=hn;act.q0=q;act.st={x:it.x,y:it.y,w:it.w,h:it.h,s:it.s,cr:it.cr?{...it.cr}:{l:0,t:0,r:0,b:0},bw:bx[2]};return}
+    if(tool==='text'||tool==='sticker'||tool==='move'){
+      const it=[...p.items].reverse().find(i=>i.t!=='path'&&inside(i,x,y));
+      if(it){c.setPointerCapture(e.pointerId);act.it=it;act.dx=x-it.x;act.dy=y-it.y;if(!sel||sel.it!==it)clearCrop();sel={p,it};visible.forEach(drawInk);return}
+      if(tool==='move'){c.setPointerCapture(e.pointerId);if(sel){sel=null;clearCrop();visible.forEach(drawInk)}return}
+    }
     if(tool!=='text'&&tool!=='sticker')c.setPointerCapture(e.pointerId);
     if(tool==='pen'||tool==='hi'){snapshot(p);act.saved=true;act.path={t:'path',c:color,s:size,hi:tool==='hi',pts:[q]};p.items.push(act.path)}
     else if(tool==='erase')erase(x,y);
-    else if(tool==='move'){const it=[...p.items].reverse().find(i=>i.t!=='path'&&inside(i,x,y));sel=it?{p,it}:null;if(it){act.it=it;act.dx=x-it.x;act.dy=y-it.y}visible.forEach(drawInk)}
     redraw();
   };
   c.onpointermove=e=>{if(!act||e.pointerId!==act.id)return;const q=pos(e);
     if(act.path){act.path.pts.push(q);redraw()}
+    else if(act.handle){if(!act.saved){if(Math.hypot(e.clientX-act.cx,e.clientY-act.cy)<3)return;snapshot(p);act.saved=true}applyHandle(act,q);redraw()}
     else if(act.it){if(!act.saved){if(Math.hypot(e.clientX-act.cx,e.clientY-act.cy)<4)return;snapshot(p);act.saved=true}act.it.x=q[0]-act.dx;act.it.y=q[1]-act.dy;redraw()}
     else if(act.tool==='erase')erase(q[0],q[1])};
   c.onpointerup=e=>{if(!act||e.pointerId!==act.id)return;const a=act;act=null;
-    if((a.tool==='text'||a.tool==='sticker')&&Math.hypot(e.clientX-a.cx,e.clientY-a.cy)<12){
+    const tap=Math.hypot(e.clientX-a.cx,e.clientY-a.cy)<12;
+    if(a.it&&!a.handle){if(a.tool==='text'&&a.it.t==='text'&&!a.saved&&tap)setTimeout(()=>writeText(n,0,0,a.it),60)}
+    else if(!a.it&&(a.tool==='text'||a.tool==='sticker')&&tap){
       const[x,y]=a.q;
       if(a.tool==='sticker'){snapshot(p);p.items.push({t:'sticker',v:sticker,x:x-35,y:y-35,s:70});drawInk(n)}
       else setTimeout(()=>writeText(n,x,y),60);
@@ -458,10 +568,17 @@ function bindInk(n){
   /* दूसरी उँगली लगते ही अधूरा निशान हटाओ, ताकि ज़ूम में लकीर न बने */
   n.abort=()=>{if(!act)return;if(act.saved){const u=undoStack.pop();if(u){u.p.items=JSON.parse(u.items)}}act=null;sel=null;drawInk(n)};
 }
-function writeText(n,x,y){
+function writeText(n,x,y,ex){
   const p=n.data;
-  modal(L('टेक्स्ट लिखें','Write text'),box=>{const t=el('textarea');t.rows=4;t.style.cssText='padding:10px;border:2px solid #c7cbe0;border-radius:12px;resize:vertical';
-    box.append(t,btn(L('पेज पर लगाएँ','Put on page'),()=>{if(t.value.trim()){const s=16+size*4;snapshot(p);p.items.push({t:'text',v:t.value,x:Math.max(5,Math.min(x,700)),y:Math.max(5,Math.min(y,1400-s*1.3)),s,c:color});save();drawInk(n)}closeModal()},'primary'));t.focus()});
+  modal(ex?L('टेक्स्ट बदलें','Edit text'):L('टेक्स्ट लिखें','Write text'),box=>{
+    const t=el('textarea');t.rows=4;t.value=ex?ex.v:'';t.style.cssText='padding:10px;border:2px solid #c7cbe0;border-radius:12px;resize:vertical';
+    box.append(t,btn(ex?L('सेव करें','Save'):L('पेज पर लगाएँ','Put on page'),()=>{
+      const v=t.value;
+      if(ex){if(v.trim()){snapshot(p);ex.v=v;save();drawInk(n)}closeModal();return}
+      if(v.trim()){const s=16+size*4,it={t:'text',v,x:Math.max(5,Math.min(x,700)),y:Math.max(5,Math.min(y,1400-s*1.3)),s,c:color};snapshot(p);p.items.push(it);sel={p,it};save();drawInk(n)}
+      closeModal()},'primary'));
+    if(ex)box.append(btn(L('🗑️ टेक्स्ट हटाएँ','🗑️ Delete text'),()=>{snapshot(p);p.items.splice(p.items.indexOf(ex),1);sel=null;save();drawInk(n);closeModal()}));
+    t.focus()});
 }
 
 /* ---------- दो उँगलियों से ज़ूम ---------- */
@@ -511,25 +628,32 @@ $('#stickerFile').onchange=async e=>{
     const k=1000/r.width,left=Math.max(r.left,0),right=Math.min(r.right,innerWidth),top=Math.max(r.top,56),bottom=Math.min(r.bottom,innerHeight-120);
     const x=Math.max(0,Math.min(1000-w,((left+right)/2-r.left)*k-w/2)),y=Math.max(0,Math.min(1414-h,((top+Math.max(top,bottom))/2-r.top)*k-h/2));
     const it={t:'image',file:id,x,y,w,h};snapshot(n.data);n.data.items.push(it);sel={p:n.data,it};save();
-    tool='move';$('#main').classList.add('drawing');toolbar();drawInk(n);
-    toast(L('स्टिकर लग गया ✅ उँगली से खिसकाएँ, ➕➖ से साइज़ बदलें','Sticker added ✅ Drag to move, use ➕➖ to resize'));
+    tool='move';crop=false;$('#main').classList.add('drawing');toolbar();visible.forEach(drawInk);
+    toast(L('स्टिकर लग गया ✅ खिसकाएँ, नीले गोले से साइज़ बदलें, ✂️ से काटें','Sticker added ✅ Drag to move, blue dot to resize, ✂️ to crop'));
   }catch(err){toast(L('यह फ़ोटो नहीं खुली, JPG या PNG चुनें','Could not open this image, choose JPG or PNG'))}
   finally{URL.revokeObjectURL(url)}
 };
 function editSel(f){
   if(!sel||!sel.p.items.includes(sel.it))return toast(L('पहले स्टिकर या टेक्स्ट पर दबाएँ','First tap a sticker or text'));
   snapshot(sel.p);const it=sel.it;
-  if(f===0){sel.p.items.splice(sel.p.items.indexOf(it),1);sel=null}
+  if(f===0){sel.p.items.splice(sel.p.items.indexOf(it),1);sel=null;crop=false;toolbar()}
   else if(it.t==='image'){const w=Math.max(40,Math.min(1000,it.w*f)),k=w/it.w;it.x-=(w-it.w)/2;it.y-=it.h*(k-1)/2;it.h*=k;it.w=w}
   else it.s=Math.max(12,Math.min(300,it.s*f));
   save();visible.forEach(drawInk);
 }
 
 /* ---------- Plus menu, upload, tools ---------- */
-function plusMenu(){modal(L('क्या करना है?','What do you want to do?'),box=>box.append(
-  btn('📤 Upload PDF',()=>{closeModal();$('#file').click()},'primary'),
-  btn('✍️ Make Your Notes',()=>{closeModal();tool='pen';toolbar()},'primary'),
-  btn(L('🖼️ Add Sticker (गैलरी से)','🖼️ Add Sticker (from gallery)'),()=>{closeModal();$('#stickerFile').click()},'primary')))}
+function closePop(){document.querySelectorAll('#pop,#popback').forEach(e=>e.remove())}
+function plusMenu(){
+  if($('#pop'))return closePop();
+  const back=el('div');back.id='popback';back.onclick=closePop;
+  const pop=el('div');pop.id='pop';
+  pop.append(
+    btn('📤 Upload PDF',()=>{closePop();$('#file').click()},'primary'),
+    btn('✍️ Make Your Notes',()=>{closePop();tool='pen';$('#main').classList.add('drawing');toolbar()},'primary'),
+    btn(L('🖼️ Add Sticker (गैलरी से)','🖼️ Add Sticker (from gallery)'),()=>{closePop();$('#stickerFile').click()},'primary'));
+  document.body.append(back,pop);
+}
 $('#file').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';const target=lesson;if(!f||!target)return;
   if(!window.pdfjsLib)return toast(L('PDF के लिए इंटरनेट ऑन करके ऐप दोबारा खोलें','Turn on internet and reopen the app for PDF'));
@@ -546,17 +670,21 @@ $('#file').onchange=async e=>{
     undoStack=[];redoStack=[];save();if(lesson===target)drawPages();toast(total+L(' पेज लग गए ✅',' pages added ✅'));
   }catch(err){toast(L('PDF नहीं लगी: ','Could not add PDF: ')+(err.name==='PasswordException'?L('इस पर पासवर्ड है','it is password protected'):err.message))}
 };
+function toggleCrop(){
+  if(!sel||!sel.p.items.includes(sel.it)||sel.it.t!=='image')return toast(L('क्रॉप के लिए पहले फ़ोटो वाले स्टिकर पर दबाएँ','First tap a photo sticker to crop it'));
+  crop=!crop;toolbar();visible.forEach(drawInk);if(crop)toast(L('नारंगी गोलों को खींचकर फ़ोटो काटें','Drag the orange dots to crop'));
+}
 function toolbar(){
   const bar=$('#bar'),pos=[...bar.children].map(r=>r.scrollLeft);bar.hidden=false;bar.replaceChildren();
   const r1=el('div','row'),r2=el('div','row');
-  const set=t=>{tool=t;sel=null;visible.forEach(drawInk);$('#main').classList.toggle('drawing',t!=='hand');toolbar()};
+  const set=t=>{tool=t;sel=null;crop=false;visible.forEach(drawInk);$('#main').classList.toggle('drawing',t!=='hand');toolbar()};
   [['hand',L('✋ स्क्रॉल','✋ Scroll')],['pen',L('🖊️ पेन','🖊️ Pen')],['hi',L('🖍️ हाइलाइटर','🖍️ Highlighter')],['erase',L('🧽 इरेज़र','🧽 Eraser')],['text',L('🔤 टेक्स्ट','🔤 Text')],['sticker',sticker+L(' स्टिकर',' Sticker')],['move',L('↔️ खिसकाएँ','↔️ Move')]].forEach(([t,label])=>r1.append(btn(label,()=>{set(t);if(t==='sticker')modal(L('स्टिकर चुनें','Choose a sticker'),box=>{const g=el('div','stk');['⭐','❤️','✅','❌','❗','❓','🔥','💡','📌','🎯','👍','👏','😀','🤔','🏆','📚','✏️','🧪','🔬','➡️'].forEach(s=>g.append(btn(s,()=>{sticker=s;closeModal();toolbar()})));box.append(g)})},tool===t?'on':'')));
   r2.append(btn('↶',()=>swap(undoStack,redoStack)),btn('↷',()=>swap(redoStack,undoStack)));
   ['#111827','#dc2626','#2563eb','#16a34a','#f59e0b','#facc15','#9333ea','#ec4899'].forEach(k=>{const d=btn('',()=>{color=k;toolbar()},'dot'+(color===k?' sel':''));d.style.background=k;r2.append(d)});
   const pick=el('input');pick.type='color';pick.value=color;pick.onchange=()=>{color=pick.value;toolbar()};
   const range=el('input');range.type='range';range.min=1;range.max=14;range.value=size;range.oninput=()=>size=+range.value;
   r2.append(pick,range,btn('🔍−',()=>zoomStep(1/1.3)),btn('🔍＋',()=>zoomStep(1.3)),btn(L('✖ बंद','✖ Close'),()=>{set('hand');bar.hidden=true}));
-  if(tool==='move')r2.prepend(btn('➖',()=>editSel(1/1.15)),btn('➕',()=>editSel(1.15)),btn('🗑️',()=>editSel(0)));
+  if(tool==='move')r2.prepend(btn('➖',()=>editSel(1/1.15)),btn('➕',()=>editSel(1.15)),btn(L('✂️ क्रॉप','✂️ Crop'),toggleCrop,crop?'on':''),btn('🗑️',()=>editSel(0)));
   bar.append(r1,r2);pos.forEach((v,i)=>{if(bar.children[i])bar.children[i].scrollLeft=v});
 }
 /* PDF एक्सपोर्ट: प्रिंट स्क्रीन में "Save as PDF" चुनें */
@@ -578,7 +706,7 @@ async function printPDF(){
 }
 
 (async()=>{
-  try{db=await openDB();stateKey=await dbGet('lastKey')||'state:local';S=ready(await dbGet(stateKey)||freshState());render()}
+  try{db=await openDB();savedClient=await dbGet('clientId')||'';try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}stateKey=await dbGet('lastKey')||'state:local';S=ready(await dbGet(stateKey)||freshState());render()}
   catch(e){$('#main').textContent='ऐप शुरू नहीं हुई। Chrome में खोलें (incognito नहीं)। '+e.message}
 })();
 </script>
